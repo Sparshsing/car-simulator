@@ -148,8 +148,40 @@ def cell_center_xy(r, c, X, Y):
 
 def build_route_points(route_cells, X, Y):
     pts = []
-    for r, c in route_cells:
-        pts.append(cell_center_xy(r, c, X, Y))
+    if not route_cells:
+        return pts
+    # start at center of the first cell
+    r0, c0 = route_cells[0]
+    x0 = 0.5 * (X[c0] + X[c0 + 1])
+    y0 = 0.5 * (Y[r0] + Y[r0 + 1])
+    pts.append((x0, y0))
+    for i in range(len(route_cells) - 1):
+        r1, c1 = route_cells[i]
+        r2, c2 = route_cells[i + 1]
+        # center of next cell
+        cx2 = 0.5 * (X[c2] + X[c2 + 1])
+        cy2 = 0.5 * (Y[r2] + Y[r2 + 1])
+        # center of the shared edge between (r1,c1) and (r2,c2)
+        if r1 == r2 and c2 == c1 + 1:
+            ex = X[c1 + 1]
+            ey = 0.5 * (Y[r1] + Y[r1 + 1])
+        elif r1 == r2 and c2 == c1 - 1:
+            ex = X[c1]
+            ey = 0.5 * (Y[r1] + Y[r1 + 1])
+        elif c1 == c2 and r2 == r1 + 1:
+            ex = 0.5 * (X[c1] + X[c1 + 1])
+            ey = Y[r1 + 1]
+        elif c1 == c2 and r2 == r1 - 1:
+            ex = 0.5 * (X[c1] + X[c1 + 1])
+            ey = Y[r1]
+        else:
+            ex, ey = cx2, cy2
+        edge_mid = (ex, ey)
+        if pts[-1] != edge_mid:
+            pts.append(edge_mid)
+        next_center = (cx2, cy2)
+        if pts[-1] != next_center:
+            pts.append(next_center)
     return pts
 
 
@@ -294,8 +326,8 @@ def main():
     base_cell_w = X[min(carCol + 1, N)] - X[carCol]
     base_cell_h = Y[min(carRow + 1, N)] - Y[carRow]
     base_cell = max(1e-3, 0.5 * (abs(base_cell_w) + abs(base_cell_h)))
-    v_max_straight = 2.2
-    v_max_turn = 1.2
+    v_max_straight = 2.0
+    v_max_turn = 0.9
     k_pp = 1.0
 
     while turn < maxTurns:
@@ -328,7 +360,7 @@ def main():
             is_turn_ahead = not ((r2 - r1 == r1 - r0) and (c2 - c1 == c1 - c0))
 
         # Choose lookahead and speed caps
-        lookahead = (0.7 if is_turn_ahead else 1.1) * cell_scale
+        lookahead = (0.5 if is_turn_ahead else 1.0) * cell_scale
         v_cap = v_max_turn if is_turn_ahead else v_max_straight
 
         # Compute target point at lookahead
